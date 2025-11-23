@@ -1174,6 +1174,9 @@ def get_master_npcs():
     """Get all NPCs with full details for editing."""
     w = get_world()
 
+    if w is None:
+        return jsonify({'npcs': []}), 200
+
     npcs_list = []
     for npc_id, npc in w.npcs.items():
         npc_dict = {
@@ -1512,6 +1515,9 @@ def delete_npc_inventory_item(npc_id, item_index):
 def get_master_locations():
     """Get all locations with full details for editing."""
     w = get_world()
+
+    if w is None:
+        return jsonify({'locations': []}), 200
 
     locations_list = []
     for loc_id, location in w.locations.items():
@@ -1936,6 +1942,9 @@ def get_generated_items():
 def get_loot_tables():
     """Get all loot tables."""
     w = get_world()
+
+    if w is None:
+        return jsonify({'success': True, 'loot_tables': {}}), 200
 
     # Initialize loot_tables if not exists
     if not hasattr(w, 'loot_tables'):
