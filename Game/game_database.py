@@ -53,9 +53,6 @@ class GameDatabase:
                 )
             """)
 
-            # Migrate existing tables - add new columns if they don't exist
-            self._migrate_database(cursor)
-
             # Player stats table
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS player_stats (
@@ -167,6 +164,9 @@ class GameDatabase:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+
+            # Migrate existing tables - add new columns if they don't exist
+            self._migrate_database(cursor)
 
             conn.commit()
 
