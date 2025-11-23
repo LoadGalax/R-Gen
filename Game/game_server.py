@@ -96,14 +96,9 @@ def initialize_starter_recipes():
     except Exception as e:
         print(f"Error loading starter recipes: {str(e)}")
 
-def get_or_create_world():
-    """Get or create world instance."""
+def get_world():
+    """Get world instance (returns None if not created)."""
     global world
-    if world is None:
-        print("Creating new world...")
-        # World is imported from local src module
-        world = World.create_new(num_locations=10, seed=42, name="Fantasy Realm")
-        print(f"World created with {len(world.locations)} locations and {len(world.npcs)} NPCs")
     return world
 
 def login_required(f):
@@ -156,9 +151,16 @@ def health_check():
 @app.route('/api/world/info', methods=['GET'])
 def get_world_info():
     """Get current world information."""
-    w = get_or_create_world()
+    w = get_world()
+
+    if w is None:
+        return jsonify({
+            'exists': False,
+            'message': 'World has not been created yet'
+        }), 404
 
     return jsonify({
+        'exists': True,
         'name': w.name,
         'current_time': {
             'day': w.time_manager.current_day,
@@ -176,7 +178,7 @@ def get_world_info():
 @app.route('/api/locations', methods=['GET'])
 def get_locations():
     """Get all locations."""
-    w = get_or_create_world()
+    w = get_world()
 
     locations = []
     for loc_id, location in w.locations.items():
@@ -196,7 +198,7 @@ def get_locations():
 @app.route('/api/location/<location_id>', methods=['GET'])
 def get_location_details(location_id):
     """Get detailed information about a specific location."""
-    w = get_or_create_world()
+    w = get_world()
 
     if location_id not in w.locations:
         return jsonify({'error': 'Location not found'}), 404
@@ -241,7 +243,7 @@ def get_location_details(location_id):
 @app.route('/api/npcs', methods=['GET'])
 def get_npcs():
     """Get all NPCs."""
-    w = get_or_create_world()
+    w = get_world()
 
     npcs = []
     for npc_id, npc in w.npcs.items():
@@ -257,7 +259,7 @@ def get_npcs():
 @app.route('/api/npc/<npc_id>', methods=['GET'])
 def get_npc_details(npc_id):
     """Get detailed information about a specific NPC."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -277,7 +279,7 @@ def get_npc_details(npc_id):
 @app.route('/api/npc/<npc_id>/dialogue', methods=['GET'])
 def get_npc_dialogue(npc_id):
     """Get dialogue options for an NPC."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -368,7 +370,7 @@ def format_event(event, world):
 @app.route('/api/events', methods=['GET'])
 def get_events():
     """Get recent events."""
-    w = get_or_create_world()
+    w = get_world()
 
     limit = request.args.get('limit', 50, type=int)
     recent_events = w.event_system.get_recent_events(limit)
@@ -392,7 +394,7 @@ def player_travel():
     data = request.get_json()
     target_location = data.get('location_id')
 
-    w = get_or_create_world()
+    w = get_world()
     database = get_db()
 
     if target_location not in w.locations:
@@ -441,7 +443,7 @@ def register_player():
     character_class = data.get('class', 'Adventurer')
 
     database = get_db()
-    w = get_or_create_world()
+    w = get_world()
 
     # Check if username already exists
     existing_player = database.get_player_by_username(username)
@@ -1069,9 +1071,16 @@ def serve_master_panel():
 @app.route('/api/master/world', methods=['GET'])
 def get_master_world_data():
     """Get complete world data for master panel."""
-    w = get_or_create_world()
+    w = get_world()
+
+    if w is None:
+        return jsonify({
+            'exists': False,
+            'message': 'World has not been created yet. Use POST /api/master/world to create one.'
+        }), 404
 
     return jsonify({
+        'exists': True,
         'name': w.name,
         'seed': w.seed,
         'description': w.description,
@@ -1082,10 +1091,44 @@ def get_master_world_data():
         }
     })
 
+@app.route('/api/master/world', methods=['POST'])
+def create_master_world():
+    """Manually create a new world."""
+    global world
+
+    # Check if world already exists
+    if world is not None:
+        return jsonify({
+            'success': False,
+            'message': 'World already exists. Delete it first if you want to create a new one.'
+        }), 400
+
+    data = request.get_json() or {}
+    num_locations = data.get('num_locations', 10)
+    seed = data.get('seed', 42)
+    name = data.get('name', 'Fantasy Realm')
+
+    print(f"Creating new world: {name} with {num_locations} locations...")
+    # World is imported from local src module
+    world = World.create_new(num_locations=num_locations, seed=seed, name=name)
+    print(f"World created with {len(world.locations)} locations and {len(world.npcs)} NPCs")
+
+    return jsonify({
+        'success': True,
+        'message': f'World "{name}" created successfully',
+        'stats': {
+            'total_locations': len(world.locations),
+            'total_npcs': len(world.npcs)
+        }
+    })
+
 @app.route('/api/master/world', methods=['PATCH'])
 def update_master_world_data():
     """Update world settings."""
-    w = get_or_create_world()
+    w = get_world()
+    if w is None:
+        return jsonify({'success': False, 'message': 'World does not exist'}), 404
+
     data = request.get_json()
 
     if 'name' in data:
@@ -1094,6 +1137,19 @@ def update_master_world_data():
         w.description = data['description']
 
     return jsonify({'success': True, 'message': 'World updated'})
+
+@app.route('/api/master/world', methods=['DELETE'])
+def delete_master_world():
+    """Delete the current world."""
+    global world
+
+    if world is None:
+        return jsonify({'success': False, 'message': 'No world to delete'}), 404
+
+    print(f"Deleting world: {world.name}")
+    world = None
+
+    return jsonify({'success': True, 'message': 'World deleted successfully'})
 
 @app.route('/api/master/settings', methods=['GET'])
 def get_settings():
@@ -1116,7 +1172,7 @@ def update_settings():
 @app.route('/api/master/npcs', methods=['GET'])
 def get_master_npcs():
     """Get all NPCs with full details for editing."""
-    w = get_or_create_world()
+    w = get_world()
 
     npcs_list = []
     for npc_id, npc in w.npcs.items():
@@ -1150,7 +1206,7 @@ def get_master_npcs():
 @app.route('/api/master/npc/<npc_id>', methods=['PATCH'])
 def update_master_npc(npc_id):
     """Update NPC properties."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -1210,7 +1266,7 @@ def update_master_npc(npc_id):
 @app.route('/api/master/npc/<npc_id>', methods=['DELETE'])
 def delete_master_npc(npc_id):
     """Delete an NPC from the world."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -1229,7 +1285,7 @@ def delete_master_npc(npc_id):
 @app.route('/api/master/npc', methods=['POST'])
 def create_master_npc():
     """Create a new NPC or Enemy."""
-    w = get_or_create_world()
+    w = get_world()
     data = request.get_json()
 
     name = data.get('name', 'Unknown NPC')
@@ -1282,7 +1338,7 @@ def create_master_enemy():
     - human + bandit = human bandit
     - wolf + (no profession) = wolf (beasts don't need professions)
     """
-    w = get_or_create_world()
+    w = get_world()
     data = request.get_json()
 
     # Race determines what the enemy IS
@@ -1388,7 +1444,7 @@ def create_master_enemy():
 @app.route('/api/master/npc/<npc_id>/inventory', methods=['GET'])
 def get_npc_inventory(npc_id):
     """Get NPC inventory."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -1401,7 +1457,7 @@ def get_npc_inventory(npc_id):
 @app.route('/api/master/npc/<npc_id>/inventory', methods=['POST'])
 def add_npc_inventory_item(npc_id):
     """Add item to NPC inventory."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -1434,7 +1490,7 @@ def add_npc_inventory_item(npc_id):
 @app.route('/api/master/npc/<npc_id>/inventory/<int:item_index>', methods=['DELETE'])
 def delete_npc_inventory_item(npc_id, item_index):
     """Remove item from NPC inventory."""
-    w = get_or_create_world()
+    w = get_world()
 
     if npc_id not in w.npcs:
         return jsonify({'error': 'NPC not found'}), 404
@@ -1455,7 +1511,7 @@ def delete_npc_inventory_item(npc_id, item_index):
 @app.route('/api/master/locations', methods=['GET'])
 def get_master_locations():
     """Get all locations with full details for editing."""
-    w = get_or_create_world()
+    w = get_world()
 
     locations_list = []
     for loc_id, location in w.locations.items():
@@ -1478,7 +1534,7 @@ def get_master_locations():
 @app.route('/api/master/location/<location_id>', methods=['PATCH'])
 def update_master_location(location_id):
     """Update location properties."""
-    w = get_or_create_world()
+    w = get_world()
 
     if location_id not in w.locations:
         return jsonify({'error': 'Location not found'}), 404
@@ -1508,7 +1564,7 @@ def update_master_location(location_id):
 @app.route('/api/master/location/<location_id>', methods=['DELETE'])
 def delete_master_location(location_id):
     """Delete a location from the world."""
-    w = get_or_create_world()
+    w = get_world()
 
     if location_id not in w.locations:
         return jsonify({'error': 'Location not found'}), 404
@@ -1534,7 +1590,7 @@ def delete_master_location(location_id):
 @app.route('/api/master/location', methods=['POST'])
 def create_master_location():
     """Create a new location."""
-    w = get_or_create_world()
+    w = get_world()
     data = request.get_json()
 
     name = data.get('name', 'Unknown Location')
@@ -1647,7 +1703,7 @@ def delete_master_player(player_id):
 @app.route('/api/master/events/clear', methods=['POST'])
 def master_clear_events():
     """Clear event history."""
-    w = get_or_create_world()
+    w = get_world()
 
     count = len(w.event_system.event_history)
     w.event_system.event_history.clear()
@@ -1879,7 +1935,7 @@ def get_generated_items():
 @app.route('/api/master/loot_tables', methods=['GET'])
 def get_loot_tables():
     """Get all loot tables."""
-    w = get_or_create_world()
+    w = get_world()
 
     # Initialize loot_tables if not exists
     if not hasattr(w, 'loot_tables'):
@@ -1893,7 +1949,7 @@ def get_loot_tables():
 @app.route('/api/master/loot_table', methods=['POST'])
 def create_loot_table():
     """Create a new loot table."""
-    w = get_or_create_world()
+    w = get_world()
     data = request.get_json()
 
     # Initialize loot_tables if not exists
@@ -1920,7 +1976,7 @@ def create_loot_table():
 @app.route('/api/master/loot_table/<loot_table_id>', methods=['PATCH'])
 def update_loot_table(loot_table_id):
     """Update an existing loot table."""
-    w = get_or_create_world()
+    w = get_world()
     data = request.get_json()
 
     if not hasattr(w, 'loot_tables'):
@@ -1946,7 +2002,7 @@ def update_loot_table(loot_table_id):
 @app.route('/api/master/loot_table/<loot_table_id>', methods=['DELETE'])
 def delete_loot_table(loot_table_id):
     """Delete a loot table."""
-    w = get_or_create_world()
+    w = get_world()
 
     if not hasattr(w, 'loot_tables'):
         w.loot_tables = {}
@@ -1990,7 +2046,7 @@ def delete_item(item_id):
 def export_database():
     """Export the entire database as JSON."""
     database = get_db()
-    w = get_or_create_world()
+    w = get_world()
 
     try:
         export_data = {
@@ -2154,7 +2210,7 @@ def export_database():
 def import_database():
     """Import database from JSON."""
     database = get_db()
-    w = get_or_create_world()
+    w = get_world()
 
     try:
         import_data = request.json.get('data', {})
@@ -2355,7 +2411,7 @@ def import_database():
 def clear_database():
     """Clear all data from the database and world."""
     database = get_db()
-    w = get_or_create_world()
+    w = get_world()
 
     try:
         # Clear world data
@@ -2397,12 +2453,19 @@ def handle_connect():
     print(f"Client connected: {request.sid}")
 
     # Send initial world state to newly connected client
-    w = get_or_create_world()
+    w = get_world()
 
-    emit('connected', {
-        'message': 'Connected to R-Gen game server',
-        'world_name': w.name
-    })
+    if w is None:
+        emit('connected', {
+            'message': 'Connected to R-Gen game server',
+            'world_name': None,
+            'warning': 'World has not been created yet. Please create a world using the master panel.'
+        })
+    else:
+        emit('connected', {
+            'message': 'Connected to R-Gen game server',
+            'world_name': w.name
+        })
 
 @socketio.on('disconnect')
 def handle_disconnect():
@@ -2449,10 +2512,9 @@ if __name__ == '__main__':
     print("Game will be available at: http://localhost:5000")
     print("Press Ctrl+C to stop\n")
 
-    # Initialize database and load starter recipes
+    # Initialize database
     print("Initializing database...")
     get_db()
-    initialize_starter_recipes()
 
     # Start Flask-SocketIO server
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
