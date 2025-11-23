@@ -114,8 +114,8 @@ class GeneratorAdapter:
             Location data dictionary
         """
         return self.generator.generate_location(
-            template=template,
-            num_connections=num_connections,
+            template_name=template,
+            max_connections=num_connections,
             biome=biome
         )
 
