@@ -2512,9 +2512,14 @@ if __name__ == '__main__':
     print("Game will be available at: http://localhost:5000")
     print("Press Ctrl+C to stop\n")
 
-    # Initialize database
-    print("Initializing database...")
-    get_db()
+    # Initialize database with existence check
+    print("Checking database...")
+    database = get_db()
+    if database.is_new_database:
+        print("✓ New database created successfully")
+    else:
+        print("✓ Database loaded successfully")
+    print()
 
     # Start Flask-SocketIO server
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

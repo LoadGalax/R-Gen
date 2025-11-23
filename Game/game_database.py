@@ -6,6 +6,7 @@ Separate from GenerationEngine - this is for game state only
 
 import sqlite3
 import json
+import os
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 from contextlib import contextmanager
@@ -17,6 +18,7 @@ class GameDatabase:
     def __init__(self, db_path: str = "game_server.db"):
         """Initialize game database."""
         self.db_path = db_path
+        self.is_new_database = not os.path.exists(db_path)
         self._init_database()
 
     @contextmanager
@@ -31,6 +33,11 @@ class GameDatabase:
 
     def _init_database(self):
         """Initialize database tables."""
+        if self.is_new_database:
+            print(f"Creating new database: {self.db_path}")
+        else:
+            print(f"Using existing database: {self.db_path}")
+
         with self._get_connection() as conn:
             cursor = conn.cursor()
 
