@@ -3150,5 +3150,80 @@
         }
       ]
     }
+  },
+  "wanderer": {
+    "title": "Wanderer",
+    "use_race_names": true,
+    "possible_races": [
+      "human",
+      "half_elf",
+      "halfling",
+      "wood_elf",
+      "tiefling"
+    ],
+    "possible_factions": [
+      "free_traders",
+      "nature_circle"
+    ],
+    "first_names": [
+      "Nomad",
+      "Drift",
+      "Journey",
+      "Path",
+      "Traveler",
+      "Roam"
+    ],
+    "last_names": [
+      "the Wanderer",
+      "Pathwalker",
+      "Drifter",
+      "Nomad",
+      "Traveler"
+    ],
+    "skills": [
+      "Survival",
+      "Navigation",
+      "Foraging",
+      "Storytelling"
+    ],
+    "base_stats": {
+      "Strength": 5,
+      "Dexterity": 6,
+      "Constitution": 6,
+      "Intelligence": 5,
+      "Wisdom": 7,
+      "Charisma": 5
+    },
+    "dialogue_hooks": [
+      "I've traveled far and wide.",
+      "The road is my home.",
+      "Each place has its own story.",
+      "I never stay in one place for long."
+    ],
+    "description_templates": [
+      "A {trait} {race} {title} with {visual_adjective} travel-worn clothes.",
+      "This {trait} {race} drifter has a {tactile_adjective} weathered appearance.",
+      "A {trait} {race} {title} carrying {visual_adjective} minimal belongings."
+    ],
+    "inventory_set": "merchant_inventory",
+    "typical_locations": [
+      "road",
+      "wilderness",
+      "crossroads",
+      "tavern"
+    ],
+    "pet_ownership": {
+      "pet_chance": 0.3,
+      "preferred_pets": [
+        {
+          "species": "Dog",
+          "weight": 10
+        },
+        {
+          "species": "Cat",
+          "weight": 5
+        }
+      ]
+    }
   }
 }
