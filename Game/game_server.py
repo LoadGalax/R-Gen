@@ -2454,8 +2454,5 @@ if __name__ == '__main__':
     get_db()
     initialize_starter_recipes()
 
-    # Create world on startup
-    get_or_create_world()
-
     # Start Flask-SocketIO server
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
