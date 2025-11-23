@@ -177,25 +177,31 @@ class World:
         """Get all active NPCs"""
         return [npc for npc in self.npcs.values() if npc.active]
 
-    def spawn_npc(self, location_id: str, professions: Optional[List[str]] = None,
+    def spawn_npc(self, npc_data_or_location_id, professions: Optional[List[str]] = None,
                   race: Optional[str] = None) -> LivingNPC:
         """
         Spawn a new NPC at specified location.
 
         Args:
-            location_id: Where to spawn
-            professions: NPC professions
-            race: NPC race
+            npc_data_or_location_id: Either pre-generated NPC data (dict) or location_id (str)
+            professions: NPC professions (only used if generating new NPC)
+            race: NPC race (only used if generating new NPC)
 
         Returns:
             New LivingNPC instance
         """
-        # Generate NPC data
-        npc_data = self.generator_adapter.spawn_npc(
-            professions=professions,
-            race=race,
-            location_id=location_id
-        )
+        # Check if pre-generated data was provided
+        if isinstance(npc_data_or_location_id, dict):
+            npc_data = npc_data_or_location_id
+            location_id = npc_data.get('location')
+        else:
+            # Generate NPC data
+            location_id = npc_data_or_location_id
+            npc_data = self.generator_adapter.spawn_npc(
+                professions=professions,
+                race=race,
+                location_id=location_id
+            )
 
         # Create living NPC
         npc = EntityFactory.create_npc(npc_data, self)
@@ -204,7 +210,7 @@ class World:
         self.npcs[npc.id] = npc
 
         # Add to location
-        if location_id in self.locations:
+        if location_id and location_id in self.locations:
             self.locations[location_id].add_npc(npc.id)
 
         # Publish event
@@ -216,6 +222,45 @@ class World:
         )
 
         return npc
+
+    def spawn_location(self, location_data_or_template, biome: Optional[str] = None,
+                      num_connections: int = 2) -> LivingLocation:
+        """
+        Spawn a new location.
+
+        Args:
+            location_data_or_template: Either pre-generated location data (dict) or template name (str)
+            biome: Biome type (only used if generating new location)
+            num_connections: Number of connections (only used if generating new location)
+
+        Returns:
+            New LivingLocation instance
+        """
+        # Check if pre-generated data was provided
+        if isinstance(location_data_or_template, dict):
+            location_data = location_data_or_template
+        else:
+            # Generate location data
+            location_data = self.generator_adapter.spawn_location(
+                template=location_data_or_template,
+                biome=biome,
+                num_connections=num_connections
+            )
+
+        # Create living location
+        location = EntityFactory.create_location(location_data, self)
+
+        # Add to world
+        self.locations[location.id] = location
+
+        # Publish event
+        self.event_system.publish_event(
+            EventTypes.LOCATION_CREATED,
+            location_id=location.id,
+            data={"location_name": location.get_name()}
+        )
+
+        return location
 
     def remove_npc(self, npc_id: str):
         """Remove NPC from world"""
